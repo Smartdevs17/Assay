@@ -61,12 +61,12 @@ func (s *WebhookSink) Send(ctx context.Context, event any) error {
 	var lastErr error
 	for attempt := 0; attempt <= max; attempt++ {
 		if err := ctx.Err(); err != nil {
-			return err
+			return fmt.Errorf("attester: webhook context cancelled: %w", err)
 		}
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return fmt.Errorf("attester: webhook context cancelled: %w", ctx.Err())
 			case <-time.After(backoff(attempt)):
 			}
 		}
@@ -84,13 +84,13 @@ func (s *WebhookSink) Send(ctx context.Context, event any) error {
 func (s *WebhookSink) postOnce(ctx context.Context, client *http.Client, body []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return fmt.Errorf("attester: build webhook request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(SignatureHeader, sign(s.Secret, body))
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("attester: webhook POST: %w", err)
 	}
 	defer func() {
 		_, _ = io.Copy(io.Discard, resp.Body)
